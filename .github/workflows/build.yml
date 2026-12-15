@@ -14,7 +14,8 @@ jobs:
       - run: npx -y @capacitor/assets generate --android --iconBackgroundColor '#2F6FED' --iconBackgroundColorDark '#1E3A8A'
       - run: npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk attendance.apk
       - uses: actions/upload-artifact@v4
         with:
           name: attendance-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: attendance.apk
