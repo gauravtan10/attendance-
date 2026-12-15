@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Attendance</title>
-<meta name="claude:search" content="A minimal mobile attendance tracker for a veterinary student. Mark each class present, absent or not conducted, mark a day as holiday, and see overall and per-subject attendance percentage. Similar to a college attendance diary.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:;">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#6b7280;--ac:#2f6fed;--ok:#16a34a;--no:#dc2626;--off:#9ca3af;--bd:#e5e7eb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
@@ -36,7 +36,16 @@ h4{margin:20px 4px 8px;color:var(--mu);font-size:13px;text-transform:uppercase;l
 .seg{display:flex;gap:8px}.seg button{flex:1;padding:12px;border-radius:12px;border:1.5px solid var(--bd);background:none;color:var(--tx);font-size:16px}.seg .on{border-color:var(--ac);background:var(--ac);color:#fff}
 .sheet .x{width:100%;margin-top:14px;padding:12px;border-radius:12px;border:0;background:var(--ac);color:#fff;font-size:16px}
 .sheet .rs{background:none;color:var(--no);margin-top:4px}
-</style></head><body><div class="w">
+.sheet .sec{background:none;border:1px solid var(--bd);color:var(--tx);margin-top:8px}
+.lock{position:fixed;inset:0;background:var(--bg);z-index:99;display:flex;align-items:center;justify-content:center;padding:20px}
+.lock.hide{display:none}
+.lcard{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:24px 20px;width:100%;max-width:360px;text-align:center}
+.lcard h2{margin:0 0 6px;font-size:20px}
+.lcard p{margin:0 0 16px;color:var(--mu);font-size:13px;line-height:1.4}
+.lcard input{width:100%;padding:13px;border-radius:12px;border:1.5px solid var(--bd);background:var(--bg);color:var(--tx);font-size:20px;text-align:center;letter-spacing:6px;margin-bottom:10px}
+.lcard button{width:100%;padding:13px;border-radius:12px;border:0;background:var(--ac);color:#fff;font-size:16px;font-weight:600;margin-top:4px}
+.lerr{color:var(--no);font-size:13px;min-height:18px;margin-bottom:8px}
+</style></head><body><div class="w" id="app" style="display:none">
 <div class="top"><div class="ring" id="ring"><b id="pct">–</b></div><div><h2>Attendance</h2><small id="tot"></small><small id="need"></small></div><button class="gear" onclick="openS()" aria-label="Settings">⚙︎</button></div>
 <div class="nav"><button onclick="mv(-1)">‹</button><div><strong id="dl"></strong><small id="ds"></small><button class="today" onclick="goT()">Go to today</button></div><button onclick="mv(1)">›</button></div>
 <div id="day"></div>
@@ -45,8 +54,18 @@ h4{margin:20px 4px 8px;color:var(--mu);font-size:13px;text-transform:uppercase;l
 <div class="sheet" id="sh" onclick="if(event.target===this)closeS()"><div>
 <strong>Your practical batch</strong><label>Practical classes shown for this batch</label><div class="seg" id="seg"></div>
 
+<button class="x sec" onclick="changePin()">Change Admin PIN</button>
+<button class="x sec" onclick="lockApp()">Lock app now</button>
 <button class="x rs" onclick="resetAll()">Reset all data</button>
 <button class="x" onclick="closeS()">Done</button></div></div>
+<div class="lock" id="lk"><div class="lcard">
+<h2 id="lt">Admin Access</h2>
+<p id="ld">Enter your Admin PIN to view attendance</p>
+<div class="lerr" id="le"></div>
+<input id="lp1" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off">
+<input id="lp2" type="password" inputmode="numeric" maxlength="8" placeholder="Confirm PIN" autocomplete="off" style="display:none">
+<button id="lb" onclick="submitPin()">Unlock</button>
+</div></div>
 <script>
 const START='2026-12-01';
 const T={
@@ -99,5 +118,53 @@ function openS(){document.getElementById('seg').innerHTML=['A','B','C','D'].map(
 function closeS(){document.getElementById('sh').classList.remove('s')}
 function setB(b){S.batch=b;save();openS();render()}
 function resetAll(){if(!document.getElementById('sh').dataset.c){document.querySelector('.rs').textContent='Tap again to confirm reset';document.getElementById('sh').dataset.c=1;return}S.d={};save();delete document.getElementById('sh').dataset.c;document.querySelector('.rs').textContent='Reset all data';closeS();render()}
-render();
+const AK='att_admin';let pinMode='login',tries=0,lockUntil=0,unlocked=false;
+async function hashPin(pin,salt){
+ const txt=salt+':'+pin;
+ if(window.crypto&&crypto.subtle){const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt));return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('')}
+ let h=2166136261;for(let i=0;i<txt.length;i++){h^=txt.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(16);
+}
+function getAdmin(){try{return JSON.parse(localStorage.getItem(AK)||'null')}catch(e){return null}}
+function showLock(mode){
+ pinMode=mode;unlocked=false;
+ document.getElementById('app').style.display='none';
+ document.getElementById('lk').classList.remove('hide');
+ document.getElementById('le').textContent='';
+ document.getElementById('lp1').value='';
+ document.getElementById('lp2').value='';
+ if(mode==='setup'){
+  document.getElementById('lt').textContent='Set Admin PIN';
+  document.getElementById('ld').textContent='Create a 4–8 digit PIN so only you can view or edit attendance. All data stays 100% offline on this device.';
+  document.getElementById('lp2').style.display='block';
+  document.getElementById('lb').textContent='Save Admin PIN';
+ }else{
+  document.getElementById('lt').textContent='Admin Access';
+  document.getElementById('ld').textContent='Enter your Admin PIN to view attendance';
+  document.getElementById('lp2').style.display='none';
+  document.getElementById('lb').textContent='Unlock';
+ }
+}
+async function submitPin(){
+ const le=document.getElementById('le'),p1=document.getElementById('lp1').value.trim(),p2=document.getElementById('lp2').value.trim();
+ if(Date.now()<lockUntil){le.textContent=`Too many attempts. Wait ${Math.ceil((lockUntil-Date.now())/1000)}s.`;return}
+ if(pinMode==='setup'){
+  if(!/^\d{4,8}$/.test(p1)){le.textContent='PIN must be 4 to 8 digits.';return}
+  if(p1!==p2){le.textContent='PINs do not match.';return}
+  const salt=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  const hash=await hashPin(p1,salt);
+  localStorage.setItem(AK,JSON.stringify({salt,hash}));
+  unlockApp();return;
+ }
+ const adm=getAdmin();if(!adm){showLock('setup');return}
+ const h=await hashPin(p1,adm.salt);
+ if(h===adm.hash){tries=0;unlockApp()}
+ else{tries++;if(tries>=5){lockUntil=Date.now()+30000;tries=0;le.textContent='Too many wrong PINs. Locked for 30s.'}else le.textContent='Incorrect Admin PIN.'}
+}
+function unlockApp(){unlocked=true;document.getElementById('lk').classList.add('hide');document.getElementById('app').style.display='block';render()}
+function lockApp(){closeS();showLock(getAdmin()?'login':'setup')}
+function changePin(){closeS();showLock('setup')}
+document.getElementById('lp1').addEventListener('keydown',e=>{if(e.key==='Enter'){if(pinMode==='setup')document.getElementById('lp2').focus();else submitPin()}});
+document.getElementById('lp2').addEventListener('keydown',e=>{if(e.key==='Enter')submitPin()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&unlocked&&getAdmin())showLock('login')});
+showLock(getAdmin()?'login':'setup');
 </script></body></html>
