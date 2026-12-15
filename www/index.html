@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Attendance</title>
+<meta name="claude:search" content="A minimal mobile attendance tracker for a veterinary student. Mark each class present, absent or not conducted, mark a day as holiday, and see overall and per-subject attendance percentage. Similar to a college attendance diary.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#6b7280;--ac:#2f6fed;--ok:#16a34a;--no:#dc2626;--off:#9ca3af;--bd:#e5e7eb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111418;--card:#1b2026;--tx:#eef1f5;--mu:#9aa4b2;--bd:#2a313a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111418;--card:#1b2026;--tx:#eef1f5;--mu:#9aa4b2;--bd:#2a313a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.w{max-width:480px;margin:0 auto;padding:14px 14px 40px}
+.top{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:14px}
+.ring{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ring b{background:var(--card);width:66px;height:66px;border-radius:50%;display:grid;place-items:center;font-size:20px}
+.top small{color:var(--mu);display:block}.top h2{margin:0 0 2px;font-size:18px}
+.gear{margin-left:auto;background:none;border:0;font-size:22px;color:var(--mu)}
+.nav{display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px}
+.nav button{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:12px;width:44px;height:44px;font-size:20px}
+.nav div{text-align:center}.nav strong{font-size:17px}.nav small{display:block;color:var(--mu)}
+.today{font-size:12px;color:var(--ac);border:0;background:none;width:auto!important;height:auto!important}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:12px;margin-bottom:10px}
+.card h3{margin:0;font-size:16px}.card p{margin:2px 0 10px;color:var(--mu);font-size:13px}
+.b{display:flex;gap:8px}.b button{flex:1;padding:11px 0;border-radius:11px;border:1.5px solid var(--bd);background:none;color:var(--tx);font-size:14px;font-weight:600}
+.b .P.on{background:var(--ok);border-color:var(--ok);color:#fff}.b .A.on{background:var(--no);border-color:var(--no);color:#fff}.b .O.on{background:var(--off);border-color:var(--off);color:#fff}
+.act{display:flex;gap:8px;margin:12px 0}.act button{flex:1;padding:12px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:14px}
+.act .pri{background:var(--ac);color:#fff;border-color:var(--ac)}
+.msg{text-align:center;color:var(--mu);padding:26px 10px;background:var(--card);border:1px dashed var(--bd);border-radius:16px}
+h4{margin:20px 4px 8px;color:var(--mu);font-size:13px;text-transform:uppercase;letter-spacing:.05em}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.row div{flex:1}.row span{font-size:12px;color:var(--mu)}.bar{height:6px;border-radius:3px;background:var(--bd);margin-top:6px;overflow:hidden}.bar i{display:block;height:100%}
+.pc{font-weight:700;min-width:48px;text-align:right}
+.sheet{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;z-index:9}.sheet.s{display:flex}
+.sheet>div{background:var(--card);width:100%;max-width:480px;margin:0 auto;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px))}
+.sheet label{display:block;margin:8px 0 6px;color:var(--mu);font-size:13px}
+.seg{display:flex;gap:8px}.seg button{flex:1;padding:12px;border-radius:12px;border:1.5px solid var(--bd);background:none;color:var(--tx);font-size:16px}.seg .on{border-color:var(--ac);background:var(--ac);color:#fff}
+.sheet .x{width:100%;margin-top:14px;padding:12px;border-radius:12px;border:0;background:var(--ac);color:#fff;font-size:16px}
+.sheet .rs{background:none;color:var(--no);margin-top:4px}
+</style></head><body><div class="w">
+<div class="top"><div class="ring" id="ring"><b id="pct">–</b></div><div><h2>Attendance</h2><small id="tot"></small><small id="need"></small></div><button class="gear" onclick="openS()" aria-label="Settings">⚙︎</button></div>
+<div class="nav"><button onclick="mv(-1)">‹</button><div><strong id="dl"></strong><small id="ds"></small><button class="today" onclick="goT()">Go to today</button></div><button onclick="mv(1)">›</button></div>
+<div id="day"></div>
+<h4>Subject-wise</h4><div id="subs"></div>
+</div>
+<div class="sheet" id="sh" onclick="if(event.target===this)closeS()"><div>
+<strong>Your practical batch</strong><label>Practical classes shown for this batch</label><div class="seg" id="seg"></div>
+
+<button class="x rs" onclick="resetAll()">Reset all data</button>
+<button class="x" onclick="closeS()">Done</button></div></div>
+<script>
+const START='2026-12-01';
+const T={
+1:[['Vet. Anatomy','10:30–11:30','T'],['Vet. Physiology','9:30–10:30','T'],['Cyber Crime','4:30–5:30','T'],['Vet. Anatomy','10:30–1:30','P','A'],['Vet. Anatomy','2:30–4:30','P','D'],['Vet. Physiology','11:30–1:30','P','B'],['LPM','11:30–1:30','P','C'],['LPM','2:30–4:30','P','B']],
+2:[['Vet. Anatomy','10:30–11:30','T'],['Vet. Physiology','9:30–10:30','T'],['Vet. Anatomy','10:30–1:30','P','B'],['Vet. Anatomy','2:30–4:30','P','A'],['Vet. Physiology','11:30–1:30','P','C'],['LPM','11:30–1:30','P','D'],['LPM','2:30–4:30','P','C']],
+3:[['Vet. Anatomy','9:30–10:30','T'],['LPM','10:30–11:30','T'],['Vet. Anatomy','10:30–1:30','P','C'],['Vet. Anatomy','2:30–4:30','P','B'],['Vet. Physiology','11:30–1:30','P','D'],['LPM','11:30–1:30','P','A'],['LPM','2:30–4:30','P','D']],
+4:[['Vet. Anatomy','9:30–10:30','T'],['LPM','10:30–11:30','T'],['Vet. Anatomy','10:30–1:30','P','D'],['Vet. Anatomy','2:30–4:30','P','C'],['Vet. Physiology','11:30–1:30','P','A'],['LPM','11:30–1:30','P','B'],['LPM','2:30–4:30','P','A']],
+5:[['LPM','9:30–10:30','T'],['Vet. Physiology','10:30–11:30','T'],['Vet. Anatomy','10:30–1:30','P','A'],['Vet. Anatomy','2:30–4:30','P','C']],
+6:[['LPM','9:30–10:30','T'],['Vet. Physiology','10:30–11:30','T'],['Vet. Anatomy','10:30–1:30','P','B'],['Vet. Anatomy','2:30–4:30','P','D']]};
+const DN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+let S={batch:'C',d:{}};try{S=Object.assign(S,JSON.parse(localStorage.getItem('att')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('att',JSON.stringify(S))}catch(e){}};
+const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)};
+let cur=fmt(new Date());if(cur<START)cur=START;
+const defOff=d=>d.getDay()===0||(d.getDay()===6&&d.getDate()>=8&&d.getDate()<=14);
+const st=k=>(S.d[k]=S.d[k]||{h:0,c:{}});
+const key=m=>(m[0]===12?0:0)+(m[1].split('–')[0].split(':')[0]*1<8?+m[1].split('–')[0].split(':')[0]+12:+m[1].split('–')[0].split(':')[0])*60+ +m[1].split('–')[0].split(':')[1];
+function classes(date){return (T[date.getDay()]||[]).map((c,i)=>({id:i,s:c[0],t:c[1],ty:c[2],b:c[3]})).filter(c=>c.ty==='T'||c.b===S.batch).sort((a,b)=>key([0,a.t])-key([0,b.t]))}
+const isOff=(date,k)=>{const h=(S.d[k]||{}).h;return h===1||(h!==2&&defOff(date))};
+function render(){
+ const date=parse(cur),k=cur;
+ document.getElementById('dl').textContent=DN[date.getDay()]+', '+date.getDate()+' '+date.toLocaleString('en',{month:'short'})+' '+date.getFullYear();
+ document.getElementById('ds').textContent=k===fmt(new Date())?'Today':'';
+ const el=document.getElementById('day'),off=isOff(date,k),h=(S.d[k]||{}).h;let html='';
+ if(off){html=`<div class="msg">${h===1?'🏖 Marked as holiday':defOff(date)?(date.getDay()===0?'Sunday – off':'2nd Saturday – off'):''}</div><div class="act">${h===1?'<button onclick="hol(0)">Undo holiday</button>':'<button onclick="hol(2)">Mark as working day</button>'}</div>`;if(h!==1&&!defOff(date))html=''}
+ else{const cs=classes(date),c=(S.d[k]||{c:{}}).c;
+  html=cs.map(x=>`<div class="card"><h3>${x.s}</h3><p>${x.ty==='P'?'Practical · Batch '+x.b:'Theory'} · ${x.t}</p><div class="b">${['P','A','O'].map(v=>`<button class="${v} ${c[x.id]===v?'on':''}" onclick="mark(${x.id},'${v}')">${v==='P'?'Present':v==='A'?'Absent':'Not held'}</button>`).join('')}</div></div>`).join('');
+  html+=`<div class="act"><button class="pri" onclick="allP()">✓ All present</button><button onclick="hol(1)">🏖 Day holiday</button></div>`}
+ el.innerHTML=html;stats()}
+function mark(id,v){const o=st(cur);o.c[id]=o.c[id]===v?undefined:v;if(o.c[id]===undefined)delete o.c[id];save();render()}
+function allP(){const o=st(cur);classes(parse(cur)).forEach(x=>o.c[x.id]='P');save();render()}
+function hol(v){const o=st(cur);o.h=v;save();render()}
+function mv(n){const d=parse(cur);d.setDate(d.getDate()+n);if(fmt(d)<START)return;cur=fmt(d);render()}
+function goT(){cur=fmt(new Date());if(cur<START)cur=START;render()}
+function col(p){return p>=75?'var(--ok)':p>=65?'#f59e0b':'var(--no)'}
+function stats(){
+ const subs={};let P=0,A=0;const today=fmt(new Date());
+ for(let d=parse(START);fmt(d)<=today;d.setDate(d.getDate()+1)){const k=fmt(d);if(isOff(d,k))continue;const o=S.d[k];if(!o)continue;
+  classes(d).forEach(x=>{const v=o.c[x.id];if(v!=='P'&&v!=='A')return;const n=x.s+(x.ty==='P'?' (Practical)':' (Theory)');subs[n]=subs[n]||{p:0,a:0};if(v==='P'){subs[n].p++;P++}else{subs[n].a++;A++}})}
+ const tot=P+A,pc=tot?P/tot*100:null;
+ document.getElementById('pct').textContent=pc===null?'–':pc.toFixed(1)+'%';
+ document.getElementById('ring').style.background=`conic-gradient(${pc===null?'var(--bd)':col(pc)} ${pc||0}%,var(--bd) 0)`;
+ document.getElementById('tot').textContent=`${P} present · ${A} absent`;
+ let nd='';if(tot){if(pc<75){const n=Math.ceil((0.75*tot-P)/0.25);nd=`Attend next ${n} to reach 75%`}else{const m=Math.floor(P/0.75-tot);nd=`Can miss ${m} and stay ≥75%`}}
+ document.getElementById('need').textContent=nd;
+ const ks=Object.keys(subs).sort();
+ document.getElementById('subs').innerHTML=ks.length?ks.map(n=>{const s=subs[n],t=s.p+s.a,p=s.p/t*100;return`<div class="row"><div><strong>${n}</strong><br><span>${s.p}/${t} classes attended</span><div class="bar"><i style="width:${p}%;background:${col(p)}"></i></div></div><div class="pc" style="color:${col(p)}">${p.toFixed(0)}%</div></div>`}).join(''):'<div class="msg">Mark your first class to see stats</div>'}
+function openS(){document.getElementById('seg').innerHTML=['A','B','C','D'].map(b=>`<button class="${b===S.batch?'on':''}" onclick="setB('${b}')">${b}</button>`).join('');document.getElementById('sh').classList.add('s')}
+function closeS(){document.getElementById('sh').classList.remove('s')}
+function setB(b){S.batch=b;save();openS();render()}
+function resetAll(){if(!document.getElementById('sh').dataset.c){document.querySelector('.rs').textContent='Tap again to confirm reset';document.getElementById('sh').dataset.c=1;return}S.d={};save();delete document.getElementById('sh').dataset.c;document.querySelector('.rs').textContent='Reset all data';closeS();render()}
+render();
+</script></body></html>
