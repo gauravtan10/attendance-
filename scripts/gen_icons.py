@@ -67,4 +67,14 @@ for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
     with open(f"{RES}/mipmap-anydpi-v26/{name}", "w") as f:
         f.write(adaptive_xml)
 
-print("Generated all Android launcher icons successfully.")
+# Also replace default Capacitor splash screens so zero Capacitor branding remains
+for splash_path in glob.glob(f"{RES}/drawable*/splash.png"):
+    with Image.open(splash_path) as sp:
+        w, h = sp.size
+    canvas = Image.new("RGBA", (w, h), (46, 109, 238, 255))
+    icon_sz = max(96, int(min(w, h) * 0.28))
+    ic = img.resize((icon_sz, icon_sz), Image.Resampling.LANCZOS)
+    canvas.paste(ic, ((w - icon_sz) // 2, (h - icon_sz) // 2), ic)
+    canvas.convert("RGB").save(splash_path)
+
+print("Generated all Android launcher icons and splash screens successfully.")
